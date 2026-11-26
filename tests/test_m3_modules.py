@@ -27,6 +27,7 @@ from router_core import (  # noqa: E402
     EXTRA_FAILOVER_TEXT,
     EXTRA_SELECTED_PROVIDER,
     RouteDecision,
+    apply_route_persona_and_snippet,
     attempt_failover,
     build_temp_snippet_text,
     collect_registered_tool_options,
@@ -35,6 +36,8 @@ from router_core import (  # noqa: E402
     parse_allowlist,
     provider_chain,
     repair_history_after_failover,
+    replace_global_persona_in_system_prompt,
+    resolve_active_persona_id,
     resolve_persona_prompt,
     resolve_preflight_provider,
     sync_tools_schema_options,
@@ -199,6 +202,42 @@ class TestToolFilter(unittest.TestCase):
         self.assertIsNot(empty_res, orig)
         self.assertTrue(empty_res.empty())
 
+    def test_filter_toolset_blacklist_mode(self) -> None:
+        orig = _DummyToolSet(
+            [
+                _DummyTool("z_tool", "mod.z"),
+                _DummyTool("a_tool", "mod.a"),
+                _DummyTool("m_tool", "mod.m"),
+                _DummyTool("mcp_only", None),
+            ]
+        )
+        orig_tools_id = id(orig.tools)
+        fake_map = {
+            "mod.a": SimpleNamespace(name="plug_a"),
+            "mod.m": SimpleNamespace(name="plug_m"),
+            "mod.z": SimpleNamespace(name="plug_z"),
+        }
+
+        # Exclude by plugin name and exact tool name; remaining are sorted deterministically
+        filtered = filter_toolset(
+            orig, ["plug_z", "a_tool"], mode="blacklist", star_map=fake_map
+        )
+        self.assertIsNot(filtered, orig)
+        self.assertEqual(filtered.names(), ["m_tool", "mcp_only"])
+        self.assertEqual(id(orig.tools), orig_tools_id)
+
+        # Empty blacklist excludes nothing (returns original untouched)
+        self.assertIs(filter_toolset(orig, [], mode="blacklist", star_map=fake_map), orig)
+
+        # Wildcard "*" in blacklist excludes everything (fail-closed)
+        all_excluded = filter_toolset(orig, ["*"], mode="blacklist", star_map=fake_map)
+        self.assertIsNot(all_excluded, orig)
+        self.assertEqual(all_excluded.names(), [])
+
+        # Invalid mode falls back to whitelist
+        fallback_wl = filter_toolset(orig, ["a_tool"], mode="invalid", star_map=fake_map)
+        self.assertEqual(fallback_wl.names(), ["a_tool"])
+
 
 class TestToolDiscoveryAndSchemaSync(unittest.TestCase):
     def test_collect_registered_tool_options_labels_and_ordering(self) -> None:
@@ -245,7 +284,7 @@ class TestToolDiscoveryAndSchemaSync(unittest.TestCase):
         self.assertEqual(
             labels,
             [
-                "*（全部放行）",
+                "*（全部工具）",
                 "mcp_fetch (MCP/内建)",
                 "alpha_tool (plugin_alpha)",
                 "zeta_tool (plugin_beta)",
@@ -266,7 +305,7 @@ class TestToolDiscoveryAndSchemaSync(unittest.TestCase):
                                 "type": "list",
                                 "render_type": "checkbox",
                                 "options": ["*"],
-                                "labels": ["*（全部放行）"],
+                                "labels": ["*（全部工具）"],
                             }
                         }
                     }
@@ -298,7 +337,7 @@ class TestToolDiscoveryAndSchemaSync(unittest.TestCase):
         self.assertEqual(tools_meta["options"], ["*", "web_search", "saved_only"])
         self.assertEqual(
             tools_meta["labels"],
-            ["*（全部放行）", "web_search (search_plugin)", "saved_only (已配置)"],
+            ["*（全部工具）", "web_search (search_plugin)", "saved_only (已配置)"],
         )
 
 
@@ -419,6 +458,102 @@ class TestSnippetInjector(unittest.IsolatedAsyncioTestCase):
         serialized = repr(dumped)
         self.assertIn("MEMORY_PART", serialized)
         self.assertNotIn("TEMP_SNIPPET", serialized)
+
+    async def test_persona_dedup_and_surgical_global_replacement(self) -> None:
+        class _PM:
+            async def get_persona(self, pid: str):
+                prompts = {
+                    "global_p": "You are global helper.",
+                    "coder_p": "You are strict Python reviewer.",
+                }
+                if pid in prompts:
+                    return SimpleNamespace(system_prompt=prompts[pid])
+                return None
+
+        ctx = SimpleNamespace(persona_manager=_PM())
+
+        # 1. resolve_active_persona_id checks _trace_persona_id then conversation.persona_id
+        ev_trace = SimpleNamespace(get_extra=lambda k, d=None: "global_p" if k == "_trace_persona_id" else d)
+        self.assertEqual(resolve_active_persona_id(ev_trace), "global_p")
+        ev_none = SimpleNamespace(get_extra=lambda k, d=None: d)
+        req_conv = SimpleNamespace(conversation=SimpleNamespace(persona_id="conv_p"))
+        self.assertEqual(resolve_active_persona_id(ev_none, req_conv), "conv_p")
+
+        # 2. Auto-dedup skips repeating identical persona while still injecting system_prompt instructions
+        req_dedup = ProviderRequest(
+            prompt="hi",
+            system_prompt="[Memory]\n\n# Persona Instructions\n\nYou are global helper.\n\n[Skills]",
+            extra_user_content_parts=[],
+        )
+        dec_same = RouteDecision(
+            agent_name="normal",
+            confidence=0.9,
+            persona_id="global_p",
+            replace_global_persona=False,
+            system_prompt="Keep answers short.",
+        )
+        outcome = await apply_route_persona_and_snippet(ctx, ev_trace, req_dedup, dec_same)
+        self.assertEqual(outcome, "injected")
+        self.assertEqual(len(req_dedup.extra_user_content_parts), 1)
+        injected_text = req_dedup.extra_user_content_parts[0].text
+        self.assertNotIn("# Sub-Agent Persona", injected_text)
+        self.assertIn("Keep answers short.", injected_text)
+
+        # Dedup with no extra instructions skips injection completely
+        req_dedup_only = ProviderRequest(prompt="hi", system_prompt="SYS", extra_user_content_parts=[])
+        outcome_only = await apply_route_persona_and_snippet(
+            ctx,
+            ev_trace,
+            req_dedup_only,
+            RouteDecision(agent_name="normal", confidence=0.9, persona_id="global_p"),
+        )
+        self.assertEqual(outcome_only, "dedup_skipped")
+        self.assertEqual(req_dedup_only.extra_user_content_parts, [])
+
+        # 3. replace_global_persona=True surgically replaces ONLY Persona Instructions, preserving memory & skills
+        req_rep = ProviderRequest(
+            prompt="review",
+            system_prompt="[AngelMemory]\n\n# Persona Instructions\n\nYou are global helper.\n\n[Skills]",
+            extra_user_content_parts=[],
+        )
+        dec_rep = RouteDecision(
+            agent_name="coder",
+            confidence=0.95,
+            persona_id="coder_p",
+            replace_global_persona=True,
+            system_prompt="Focus on bugs.",
+        )
+        outcome_rep = await apply_route_persona_and_snippet(ctx, ev_trace, req_rep, dec_rep)
+        self.assertEqual(outcome_rep, "replaced_and_injected")
+        self.assertIn("[AngelMemory]", req_rep.system_prompt)
+        self.assertIn("[Skills]", req_rep.system_prompt)
+        self.assertIn("# Persona Instructions\n\nYou are strict Python reviewer.\n", req_rep.system_prompt)
+        self.assertNotIn("You are global helper.", req_rep.system_prompt)
+        self.assertEqual(len(req_rep.extra_user_content_parts), 1)
+        self.assertNotIn("You are strict Python reviewer.", req_rep.extra_user_content_parts[0].text)
+        self.assertIn("Focus on bugs.", req_rep.extra_user_content_parts[0].text)
+
+        # 4. Empty system_prompt sets Persona Instructions cleanly
+        req_empty_sys = ProviderRequest(prompt="hi", system_prompt="", extra_user_content_parts=[])
+        self.assertTrue(replace_global_persona_in_system_prompt(req_empty_sys, "Fresh Persona"))
+        self.assertEqual(req_empty_sys.system_prompt, "\n# Persona Instructions\n\nFresh Persona\n")
+
+        # 5. Unlocatable global persona in system_prompt falls back safely to temp snippet
+        warns: list[str] = []
+        fake_logger = SimpleNamespace(warning=warns.append, debug=lambda *_: None)
+        req_custom_sys = ProviderRequest(
+            prompt="hi",
+            system_prompt="[AngelMemory Only - Persona Rewritten]",
+            extra_user_content_parts=[],
+        )
+        outcome_fb = await apply_route_persona_and_snippet(
+            ctx, ev_trace, req_custom_sys, dec_rep, logger=fake_logger
+        )
+        self.assertEqual(outcome_fb, "injected")
+        self.assertEqual(req_custom_sys.system_prompt, "[AngelMemory Only - Persona Rewritten]")
+        self.assertEqual(len(warns), 1)
+        self.assertIn("You are strict Python reviewer.", req_custom_sys.extra_user_content_parts[0].text)
+        self.assertIn("Focus on bugs.", req_custom_sys.extra_user_content_parts[0].text)
 
 
 class TestFailover(unittest.IsolatedAsyncioTestCase):

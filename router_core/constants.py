@@ -23,6 +23,9 @@ DEFAULT_GEMINI_MODEL = "gemini-decision-1"
 DEFAULT_BACKEND = "jev"
 VALID_BACKENDS = ("jev", "gemini")
 
+DEFAULT_TOOL_FILTER_MODE = "whitelist"
+VALID_TOOL_FILTER_MODES = ("whitelist", "blacklist")
+
 DEFAULT_MEDIA_MAX_MB = 10.0
 MIN_MEDIA_MAX_MB = 1.0
 MAX_MEDIA_MAX_MB = 20.0

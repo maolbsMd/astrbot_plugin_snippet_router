@@ -153,7 +153,9 @@ class SnippetRouterPlugin(Star):
             provider_id=target.provider_id,
             fallback_provider_ids=target.fallback_provider_ids,
             persona_id=target.persona_id,
+            replace_global_persona=target.replace_global_persona,
             system_prompt=target.system_prompt,
+            tool_filter_mode=target.tool_filter_mode,
             tools=target.tools,
         )
         event.set_extra(_rc.EXTRA_ROUTE_DECISION, decision)
@@ -173,6 +175,7 @@ class SnippetRouterPlugin(Star):
         req.func_tool = _rc.filter_toolset(
             getattr(req, "func_tool", None),
             decision.tools,
+            mode=decision.tool_filter_mode,
             logger=self.logger,
             warn_state=self._warn_state,
         )
@@ -182,14 +185,9 @@ class SnippetRouterPlugin(Star):
         decision = event.get_extra(_rc.EXTRA_ROUTE_DECISION)
         if not isinstance(decision, _rc.RouteDecision):
             return
-        persona_prompt = await _rc.resolve_persona_prompt(
-            self.context, decision.persona_id, logger=self.logger
+        await _rc.apply_route_persona_and_snippet(
+            self.context, event, req, decision, logger=self.logger
         )
-        snippet = _rc.build_temp_snippet_text(
-            decision.agent_name, persona_prompt, decision.system_prompt
-        )
-        if snippet:
-            _rc.inject_temp_snippet(req, snippet, logger=self.logger)
 
     @filter.on_llm_response()
     async def on_llm_response_failover(self, event: AstrMessageEvent, resp: Any) -> None:

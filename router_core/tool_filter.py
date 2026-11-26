@@ -104,23 +104,31 @@ def filter_toolset(
     func_tool: Any,
     tools_config: Iterable[str] | str | None,
     *,
+    mode: str = "whitelist",
     star_map: Mapping[str, Any] | None = None,
     logger: Any = None,
     warn_state: dict[str, bool] | None = None,
 ) -> Any:
     """Return a fresh, deterministically sorted ToolSet matching *tools_config*.
 
-    - Wildcard ``"*"``: returns *func_tool* untouched.
-    - Empty allowlist: returns a fresh empty ``ToolSet`` (fail-closed).
-    - Non-empty allowlist: returns a fresh ``ToolSet`` sorted by ``(tool.name, handler_module_path)``.
+    - Whitelist mode (default):
+      - Wildcard ``"*"``: returns *func_tool* untouched.
+      - Empty allowlist: returns a fresh empty ``ToolSet`` (fail-closed).
+      - Non-empty allowlist: keeps matching tools sorted by ``(tool.name, handler_module_path)``.
+    - Blacklist mode:
+      - Wildcard ``"*"``: returns a fresh empty ``ToolSet`` (exclude all).
+      - Empty blacklist: returns *func_tool* untouched (exclude nothing).
+      - Non-empty blacklist: excludes matching tools and sorts the remainder.
     - Never mutates ``func_tool`` or ``func_tool.tools`` in place.
     """
     if func_tool is None:
         return None
 
-    allow = parse_allowlist(tools_config)
-    if allow is None:
-        return func_tool
+    norm_mode = str(mode or "whitelist").strip().lower()
+    if norm_mode not in ("whitelist", "blacklist"):
+        norm_mode = "whitelist"
+
+    selected = parse_allowlist(tools_config)
 
     raw_tools = getattr(func_tool, "tools", None)
     if not isinstance(raw_tools, Sequence) or isinstance(
@@ -128,20 +136,39 @@ def filter_toolset(
     ):
         return func_tool
 
-    if not allow:
-        return _new_toolset(func_tool, [])
+    if norm_mode == "whitelist":
+        if selected is None:
+            return func_tool
+        if not selected:
+            return _new_toolset(func_tool, [])
+        kept = [
+            tool
+            for tool in raw_tools
+            if is_tool_allowed(
+                tool,
+                selected,
+                star_map=star_map,
+                logger=logger,
+                warn_state=warn_state,
+            )
+        ]
+    else:
+        if selected is None:
+            return _new_toolset(func_tool, [])
+        if not selected:
+            return func_tool
+        kept = [
+            tool
+            for tool in raw_tools
+            if not is_tool_allowed(
+                tool,
+                selected,
+                star_map=star_map,
+                logger=logger,
+                warn_state=warn_state,
+            )
+        ]
 
-    kept = [
-        tool
-        for tool in raw_tools
-        if is_tool_allowed(
-            tool,
-            allow,
-            star_map=star_map,
-            logger=logger,
-            warn_state=warn_state,
-        )
-    ]
     kept.sort(
         key=lambda t: (
             str(getattr(t, "name", "") or ""),
@@ -196,7 +223,7 @@ def collect_registered_tool_options(
 ) -> tuple[list[str], list[str]]:
     """Collect ``(options, labels)`` for all currently registered AstrBot tools."""
     options: list[str] = ["*"]
-    labels: list[str] = ["*（全部放行）"]
+    labels: list[str] = ["*（全部工具）"]
 
     active_map = _get_default_star_map() if star_map is None else star_map
     discovered: list[tuple[str, str]] = []

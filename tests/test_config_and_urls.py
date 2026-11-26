@@ -70,9 +70,11 @@ EXPECTED_AGENT_ITEM_KEYS = {
     "name",
     "desc",
     "persona_id",
+    "replace_global_persona",
     "provider_id",
     "fallback_provider_ids",
     "system_prompt",
+    "tool_filter_mode",
     "tools",
 }
 
@@ -365,11 +367,35 @@ class TestConfigParsing(unittest.TestCase):
         self.assertEqual(coder.name, "coder")
         self.assertEqual(coder.desc, "Code tasks")
         self.assertEqual(coder.persona_id, "dev_persona")
+        self.assertFalse(coder.replace_global_persona)
         self.assertEqual(coder.provider_id, "p1")
         self.assertEqual(coder.fallback_provider_ids, ("p2", "p3"))
         self.assertEqual(coder.system_prompt, "Be concise")
+        self.assertEqual(coder.tool_filter_mode, "whitelist")
         self.assertEqual(coder.tools, ("*", "extra"))
         self.assertTrue(coder.raw_tools_configured)
+
+        cfg_modes = parse_config(
+            {
+                "agents": [
+                    {
+                        "name": "bl_agent",
+                        "replace_global_persona": True,
+                        "tool_filter_mode": " BLACKLIST ",
+                        "tools": ["dangerous_tool"],
+                    },
+                    {
+                        "name": "bad_mode_agent",
+                        "replace_global_persona": "false",
+                        "tool_filter_mode": "unknown_mode",
+                    },
+                ]
+            }
+        )
+        self.assertTrue(cfg_modes.agents[0].replace_global_persona)
+        self.assertEqual(cfg_modes.agents[0].tool_filter_mode, "blacklist")
+        self.assertFalse(cfg_modes.agents[1].replace_global_persona)
+        self.assertEqual(cfg_modes.agents[1].tool_filter_mode, "whitelist")
 
         writer = cfg.agents[1]
         self.assertEqual(writer.name, "writer")

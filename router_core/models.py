@@ -17,6 +17,7 @@ from .constants import (
     DEFAULT_MEDIA_MAX_MB,
     DEFAULT_MIN_CONFIDENCE,
     DEFAULT_RECENT_ROUTE_WINDOW,
+    DEFAULT_TOOL_FILTER_MODE,
 )
 
 
@@ -27,9 +28,11 @@ class AgentConfig:
     name: str
     desc: str = ""
     persona_id: str = ""
+    replace_global_persona: bool = False
     provider_id: str = ""
     fallback_provider_ids: tuple[str, ...] = ()
     system_prompt: str = ""
+    tool_filter_mode: str = DEFAULT_TOOL_FILTER_MODE
     tools: tuple[str, ...] = ()
     raw_tools_configured: bool = False
 
@@ -89,7 +92,9 @@ class RouteDecision:
     provider_id: str = ""
     fallback_provider_ids: tuple[str, ...] = ()
     persona_id: str = ""
+    replace_global_persona: bool = False
     system_prompt: str = ""
+    tool_filter_mode: str = DEFAULT_TOOL_FILTER_MODE
     tools: tuple[str, ...] = ()
 
 

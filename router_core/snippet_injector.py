@@ -162,3 +162,133 @@ def inject_temp_snippet(
     else:
         req.extra_user_content_parts = [part]
     return True
+
+
+def resolve_active_persona_id(event: Any, req: Any = None) -> str:
+    """Resolve the active global/session persona id for the current request."""
+    get_extra = getattr(event, "get_extra", None) if event is not None else None
+    if callable(get_extra):
+        try:
+            trace_pid = get_extra("_trace_persona_id")
+            if isinstance(trace_pid, str) and trace_pid.strip():
+                return trace_pid.strip()
+        except Exception:
+            pass
+    conv = getattr(req, "conversation", None) if req is not None else None
+    conv_pid = getattr(conv, "persona_id", None) if conv is not None else None
+    if isinstance(conv_pid, str) and conv_pid.strip():
+        return conv_pid.strip()
+    return ""
+
+
+def replace_global_persona_in_system_prompt(
+    req: Any,
+    target_persona_prompt: str,
+    current_persona_prompt: str = "",
+    *,
+    logger: Any = None,
+) -> bool:
+    """Surgically replace only AstrBot's persona block inside ``req.system_prompt``.
+
+    Preserves surrounding memory/skills instructions. Returns ``False`` when the
+    current persona block cannot be safely located so callers can fall back to
+    trailing temporary snippet injection.
+    """
+    target = str(target_persona_prompt or "").strip()
+    if not target or req is None:
+        return False
+
+    sys_prompt = getattr(req, "system_prompt", None)
+    sys_str = sys_prompt if isinstance(sys_prompt, str) else ""
+    cur = str(current_persona_prompt or "").strip()
+
+    if cur:
+        old_block = f"\n# Persona Instructions\n\n{current_persona_prompt}\n"
+        if old_block in sys_str:
+            req.system_prompt = sys_str.replace(
+                old_block, f"\n# Persona Instructions\n\n{target}\n", 1
+            )
+            return True
+
+        old_stripped = f"# Persona Instructions\n\n{cur}"
+        if old_stripped in sys_str:
+            req.system_prompt = sys_str.replace(
+                old_stripped, f"# Persona Instructions\n\n{target}", 1
+            )
+            return True
+
+        if cur in sys_str:
+            req.system_prompt = sys_str.replace(cur, target, 1)
+            return True
+
+    if not sys_str.strip():
+        req.system_prompt = f"\n# Persona Instructions\n\n{target}\n"
+        return True
+
+    if logger is not None:
+        logger.warning(
+            "[SnippetRouter] 未能在 system_prompt 中定位当前全局人设段落，"
+            "自动回退为句末临时分片追加以保护其他插件注入"
+        )
+    return False
+
+
+async def apply_route_persona_and_snippet(
+    context: Any,
+    event: Any,
+    req: Any,
+    decision: Any,
+    *,
+    logger: Any = None,
+) -> str:
+    """Apply route persona (with auto-dedup / optional global replacement) and extra instructions."""
+    active_pid = resolve_active_persona_id(event, req)
+    target_pid = str(getattr(decision, "persona_id", "") or "").strip()
+    persona_prompt = ""
+    dedup_skipped = False
+
+    if target_pid:
+        if active_pid and target_pid == active_pid:
+            dedup_skipped = True
+            if logger is not None:
+                logger.debug(
+                    f"[SnippetRouter] 路由人设与当前会话全局人设相同 ({active_pid})，跳过重复注入"
+                )
+        else:
+            persona_prompt = await resolve_persona_prompt(
+                context, target_pid, logger=logger
+            )
+
+    replaced = False
+    if persona_prompt and getattr(decision, "replace_global_persona", False):
+        current_prompt = (
+            await resolve_persona_prompt(context, active_pid, logger=logger)
+            if active_pid
+            else ""
+        )
+        if current_prompt and current_prompt.strip() == persona_prompt.strip():
+            dedup_skipped = True
+            persona_prompt = ""
+        else:
+            replaced = replace_global_persona_in_system_prompt(
+                req, persona_prompt, current_prompt, logger=logger
+            )
+            if replaced:
+                persona_prompt = ""
+
+    snippet = build_temp_snippet_text(
+        str(getattr(decision, "agent_name", "") or ""),
+        persona_prompt,
+        str(getattr(decision, "system_prompt", "") or ""),
+    )
+    injected = inject_temp_snippet(req, snippet, logger=logger) if snippet else False
+
+    if replaced and injected:
+        return "replaced_and_injected"
+    if replaced:
+        return "replaced"
+    if injected:
+        return "injected"
+    if dedup_skipped:
+        return "dedup_skipped"
+    return "none"

@@ -21,6 +21,7 @@ from .constants import (
     DEFAULT_MEDIA_MAX_MB,
     DEFAULT_MIN_CONFIDENCE,
     DEFAULT_RECENT_ROUTE_WINDOW,
+    DEFAULT_TOOL_FILTER_MODE,
     LOOPBACK_HOSTS,
     MAX_CACHE_TTL_SEC,
     MAX_CONFIDENCE,
@@ -36,6 +37,7 @@ from .constants import (
     MIN_MEDIA_MAX_MB,
     MIN_RECENT_ROUTE_WINDOW,
     VALID_BACKENDS,
+    VALID_TOOL_FILTER_MODES,
 )
 from .models import AgentConfig, RouterConfig
 
@@ -198,15 +200,22 @@ def _parse_agents(raw_agents: Any) -> tuple[AgentConfig, ...]:
         fallback_ids = _parse_string_list(
             agent_map.get("fallback_provider_ids"), deduplicate=True
         )
+        replace_global_persona = _parse_bool(agent_map, "replace_global_persona", False)
+        raw_mode = str(agent_map.get("tool_filter_mode") or DEFAULT_TOOL_FILTER_MODE).strip().lower()
+        tool_filter_mode = (
+            raw_mode if raw_mode in VALID_TOOL_FILTER_MODES else DEFAULT_TOOL_FILTER_MODE
+        )
 
         result.append(
             AgentConfig(
                 name=name,
                 desc=str(agent_map.get("desc") or "").strip(),
                 persona_id=str(agent_map.get("persona_id") or "").strip(),
+                replace_global_persona=replace_global_persona,
                 provider_id=str(agent_map.get("provider_id") or "").strip(),
                 fallback_provider_ids=fallback_ids,
                 system_prompt=str(agent_map.get("system_prompt") or "").strip(),
+                tool_filter_mode=tool_filter_mode,
                 tools=tools,
                 raw_tools_configured=raw_tools_configured,
             )

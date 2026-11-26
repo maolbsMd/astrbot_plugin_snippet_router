@@ -205,11 +205,17 @@
             "default": ""
           },
           "persona_id": {
-            "description": "绑定人设",
+            "description": "路由人设",
             "type": "string",
             "_special": "select_persona",
-            "hint": "选择 AstrBot 已有人设（留空则沿用当前会话人设；以临时分片注入，不污染系统提示词与前缀缓存）",
+            "hint": "选择 AstrBot 已有人设（留空则沿用会话人设；若与当前会话全局人设相同会自动跳过防重复；默认作为句末追加人设注入，如需替换全局人设请开启下方开关）",
             "default": ""
+          },
+          "replace_global_persona": {
+            "description": "替换全局人设",
+            "type": "bool",
+            "hint": "关闭（推荐）：上面的人设作为追加人设临时贴在消息末尾，不改 system_prompt、不炸前缀缓存。开启：用路由人设替换本轮全局人设段落（保留记忆/技能插件注入），建议为该路由单独绑定一个模型，否则与其他路由共用同一模型来回切换会导致前缀缓存失效",
+            "default": false
           },
           "provider_id": {
             "description": "绑定模型",
@@ -228,19 +234,33 @@
           "system_prompt": {
             "description": "追加指令",
             "type": "string",
-            "hint": "该子代理的专属系统指令（作为句末临时分片注入，不修改原 system_prompt，也不会污染对话历史）",
+            "hint": "该子代理的专属附加指令（始终作为句末临时分片注入；若同时配置了路由人设，人设在前、追加指令在后），不修改原 system_prompt，也不会污染对话历史",
             "default": ""
           },
+          "tool_filter_mode": {
+            "description": "工具过滤模式",
+            "type": "string",
+            "options": [
+              "whitelist",
+              "blacklist"
+            ],
+            "labels": [
+              "白名单模式（仅放行所选）",
+              "黑名单模式（排除所选）"
+            ],
+            "hint": "白名单模式：只允许下方所选工具，选 * 为全部放行，全部清空为禁用所有工具；黑名单模式：排除下方所选工具、放行其余所有工具（含后续新装工具），全部清空为全部放行，选 * 为禁用全部工具",
+            "default": "whitelist"
+          },
           "tools": {
-            "description": "可用工具白名单",
+            "description": "工具列表",
             "type": "list",
             "options": [
               "*"
             ],
             "labels": [
-              "*（全部放行）"
+              "*（全部工具）"
             ],
-            "hint": "插件启动后会自动读取所有已加载的单个函数工具与 MCP 工具（可搜索多选）；选 * = 全部放行，全部清空 = 不给任何工具（fail-closed），选具体工具 = 仅放行对应工具（底层仍兼容手填插件名）",
+            "hint": "插件启动后会自动读取所有已加载的单个函数工具与 MCP 工具（可搜索多选）；具体放行或排除规则由上方「工具过滤模式」决定（底层仍兼容手填插件名）",
             "default": [
               "*"
             ]

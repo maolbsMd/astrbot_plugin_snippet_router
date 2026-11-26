@@ -259,9 +259,11 @@ class TestF02ConfigSchema(unittest.TestCase):
             "name",
             "desc",
             "persona_id",
+            "replace_global_persona",
             "provider_id",
             "fallback_provider_ids",
             "system_prompt",
+            "tool_filter_mode",
             "tools",
         }
         self.assertEqual(set(items.keys()), expected_item_keys)

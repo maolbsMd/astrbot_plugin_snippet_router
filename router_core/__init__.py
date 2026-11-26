@@ -31,6 +31,7 @@ from .constants import (
     DEFAULT_MEDIA_MAX_MB,
     DEFAULT_MIN_CONFIDENCE,
     DEFAULT_RECENT_ROUTE_WINDOW,
+    DEFAULT_TOOL_FILTER_MODE,
     EXTRA_EFFECTIVE_PROVIDER,
     EXTRA_FAILOVER_TEXT,
     EXTRA_ROUTE_DECISION,
@@ -59,6 +60,7 @@ from .constants import (
     MIN_MEDIA_MAX_MB,
     MIN_RECENT_ROUTE_WINDOW,
     VALID_BACKENDS,
+    VALID_TOOL_FILTER_MODES,
 )
 from .failover import (
     attempt_failover,
@@ -70,8 +72,11 @@ from .failover import (
 from .media import collect_media
 from .models import AgentConfig, MediaBlock, RouteDecision, RouterConfig
 from .snippet_injector import (
+    apply_route_persona_and_snippet,
     build_temp_snippet_text,
     inject_temp_snippet,
+    replace_global_persona_in_system_prompt,
+    resolve_active_persona_id,
     resolve_persona_prompt,
 )
 from .state_builder import build_state_text
@@ -99,6 +104,7 @@ __all__ = [
     "DEFAULT_MEDIA_MAX_MB",
     "DEFAULT_MIN_CONFIDENCE",
     "DEFAULT_RECENT_ROUTE_WINDOW",
+    "DEFAULT_TOOL_FILTER_MODE",
     "DecisionBackend",
     "DecisionRouter",
     "EXTRA_EFFECTIVE_PROVIDER",
@@ -138,7 +144,9 @@ __all__ = [
     "RouterConfig",
     "SessionCacheTracker",
     "VALID_BACKENDS",
+    "VALID_TOOL_FILTER_MODES",
     "addressed_to_bot",
+    "apply_route_persona_and_snippet",
     "attempt_failover",
     "build_state_text",
     "build_temp_snippet_text",
@@ -156,6 +164,8 @@ __all__ = [
     "parse_config",
     "provider_chain",
     "repair_history_after_failover",
+    "replace_global_persona_in_system_prompt",
+    "resolve_active_persona_id",
     "resolve_gemini_url",
     "resolve_jev_url",
     "resolve_persona_prompt",
