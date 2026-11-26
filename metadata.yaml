@@ -1,0 +1,28 @@
+name: astrbot_plugin_snippet_router
+display_name: 模块化路由
+desc: 不破坏前缀缓存、不打架人设的轻量级意图路由：按每条消息自动切换最合适的模型与工具白名单，用句末临时分片注入人设风格，支持缓存寿命感知、多模态看图听音判意图与失败自动兜底。
+version: "1.0.0"
+author: 牧奈 & maolbsMd
+repo: https://github.com/maolbsMd/astrbot_plugin_snippet_router
+support_platforms:
+  - aiocqhttp
+  - qq_official
+  - qq_official_webhook
+  - telegram
+  - wecom
+  - discord
+  - lark
+  - dingtalk
+  - slack
+  - kook
+  - vocechat
+  - weixin_official_account
+  - weixin_oc
+tags:
+  - 路由
+  - agent
+  - Jev
+  - Gemini
+  - 意图识别
+  - 多代理
+astrbot_version: ">=4.24.0"

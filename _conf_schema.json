@@ -1,0 +1,252 @@
+{
+  "decision_backend": {
+    "description": "判定后端",
+    "type": "string",
+    "options": ["jev", "gemini"],
+    "labels": ["TypeSafe Jev", "Google Gemini Decision 1"],
+    "hint": "用哪个决策模型判定意图。Jev 便宜（约 $0.042/百万输入 token，纯文本）；Gemini Decision 1 支持多模态，$0.10/百万输入 token、输出免费，单次最多 1000 个问题",
+    "default": "jev"
+  },
+  "typesafe_api_key": {
+    "description": "TypeSafe (Jev) API Key",
+    "type": "string",
+    "secret": true,
+    "hint": "在 api.typesafe.ai 获取，用于意图分类判定",
+    "default": ""
+  },
+  "api_url": {
+    "description": "API 请求地址",
+    "type": "string",
+    "hint": "默认官方接口 https://api.typesafe.ai/v1/systemone，若使用反代或转发网关可自行修改（非本机地址的 http 会被强制升级为 https，避免 API Key 明文传输）",
+    "default": "https://api.typesafe.ai/v1/systemone"
+  },
+  "allow_insecure_http": {
+    "description": "允许明文 http 接口",
+    "type": "bool",
+    "hint": "默认关闭。仅在对接内网/本机网关且确认网络可信时开启，否则 API Key 会以明文传输",
+    "default": false
+  },
+  "jev_model": {
+    "description": "Jev 判定模型",
+    "type": "string",
+    "hint": "默认 jev-latest，或指定版本如 jev-1.13.0",
+    "default": "jev-latest"
+  },
+  "gemini_api_key": {
+    "description": "Google AI Studio API Key",
+    "type": "string",
+    "secret": true,
+    "hint": "仅在判定后端选 gemini 时使用；在 AI Studio 创建。免费层输入可能被用于改进 Google 产品，敏感场景请用付费层",
+    "default": ""
+  },
+  "gemini_model": {
+    "description": "Gemini 判定模型",
+    "type": "string",
+    "hint": "默认 gemini-decision-1；会自动去掉 models/ 前缀",
+    "default": "gemini-decision-1"
+  },
+  "gemini_api_url": {
+    "description": "Gemini Decisions 地址",
+    "type": "string",
+    "hint": "填裸域名（自动补 /v1beta/decisions）、.../v1beta（补 /decisions）或完整 endpoint 均可；仅支持 Gemini Developer API（Vertex 不支持）",
+    "default": "https://generativelanguage.googleapis.com/v1beta"
+  },
+  "gemini_multimodal": {
+    "description": "多模态判定（图片/语音）",
+    "type": "bool",
+    "hint": "默认开启：把当前消息（含引用消息）里的图片和语音一并送给 Gemini 判定；Jev 后端不支持，会自动忽略。图片/语音会发送到 gemini_api_url 指向的服务",
+    "default": true
+  },
+  "media_max_mb": {
+    "description": "单个图片/语音上限（MB）",
+    "type": "float",
+    "slider": {
+      "min": 1.0,
+      "max": 20.0,
+      "step": 1.0
+    },
+    "hint": "1~20，默认 10。单次请求媒体总量上限为 14MB（base64 后约 18.7MB，控制在 Gemini 内联请求 20MB 以内）；网关有请求体大小限制时调小",
+    "default": 10.0
+  },
+  "jev_timeout": {
+    "description": "判定超时（秒）",
+    "type": "float",
+    "slider": {
+      "min": 0.5,
+      "max": 10.0,
+      "step": 0.5
+    },
+    "hint": "单次判定请求超时，0.5~10。判定接口不可用时每条消息都会先等到这个时间",
+    "default": 3.0
+  },
+  "min_confidence": {
+    "description": "最低置信度",
+    "type": "float",
+    "slider": {
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05
+    },
+    "hint": "0~1。判定置信度低于此值或请求失败时，本轮走默认主流程，不切换代理",
+    "default": 0.55
+  },
+  "share_context_with_jev": {
+    "description": "喂给判定后端近期对话原文",
+    "type": "bool",
+    "hint": "默认关闭。开启后会把近期对话原文（群聊里包含其他人的消息）发送到判定接口指向的第三方服务；关闭时只发送当前这一句",
+    "default": false
+  },
+  "skip_commands": {
+    "description": "跳过指令消息",
+    "type": "bool",
+    "hint": "默认开启。以 / 开头的消息不送判定，省一次计费调用并避免指令被超时拖慢",
+    "default": true
+  },
+  "only_wake_in_group": {
+    "description": "群聊仅判定需要回复的消息",
+    "type": "bool",
+    "hint": "默认开启：私聊全部判定；群聊只有 @bot、引用 bot 或带唤醒前缀的消息才判定。关闭后群聊每条消息都会判定（更费 token、也更容易误触发切模型）",
+    "default": true
+  },
+  "history_rounds": {
+    "description": "喂给判定后端的对话轮数",
+    "type": "int",
+    "hint": "判定时附带多少轮历史对话（1轮=用户+助手各一条），影响续聊类判定准确度与 token 消耗；-1 表示不限，但最多只取 50 轮",
+    "default": 2
+  },
+  "max_concurrency": {
+    "description": "判定最大并发数",
+    "type": "int",
+    "slider": {
+      "min": 1,
+      "max": 32,
+      "step": 1
+    },
+    "hint": "1~32，默认 4。同时向判定后端发起的最大并发请求数",
+    "default": 4
+  },
+  "default_cache_ttl_sec": {
+    "description": "默认服务商缓存寿命（秒）",
+    "type": "int",
+    "slider": {
+      "min": 0,
+      "max": 86400,
+      "step": 60
+    },
+    "hint": "未单独配置时的服务商 Prompt Cache 预估寿命（秒）；Gemini / OpenAI 内存隐式缓存建议 300，0 表示禁用缓存存活判定",
+    "default": 300
+  },
+  "provider_cache_ttl": {
+    "description": "服务商缓存寿命覆写",
+    "type": "template_list",
+    "full_width": true,
+    "hint": "按 Provider 单独覆写缓存寿命（秒），如 DeepSeek 硬盘缓存建议 7200~21600（2~6 小时）",
+    "default": [],
+    "templates": {
+      "provider_ttl": {
+        "name": "服务商缓存寿命",
+        "display_item": "provider_id",
+        "items": {
+          "provider_id": {
+            "description": "目标模型 Provider",
+            "type": "string",
+            "_special": "select_provider",
+            "hint": "选择要单独设置缓存存活时间的 Provider",
+            "default": ""
+          },
+          "ttl_sec": {
+            "description": "缓存寿命（秒）",
+            "type": "int",
+            "hint": "DeepSeek 建议 14400（4 小时）；Gemini / OpenAI 建议 300（5 分钟）",
+            "default": 14400
+          }
+        }
+      }
+    }
+  },
+  "recent_route_window": {
+    "description": "近期路由轨迹窗口长度",
+    "type": "int",
+    "slider": {
+      "min": 0,
+      "max": 20,
+      "step": 1
+    },
+    "hint": "向判定后端回传最近几轮成功路由轨迹（recent_routes），用于结合 cache_alive 保护连续任务缓存；0 表示不回传",
+    "default": 4
+  },
+  "custom_policies": {
+    "description": "自定义路由策略",
+    "type": "list",
+    "hint": "注入判定后端的路由权衡准则，例如：1) 连续技术分析且 cache_alive=true 时短追问优先沿用原路由；2) 明确换话题或需要识图/工具时果断切换",
+    "default": []
+  },
+  "agents": {
+    "description": "子代理定义列表",
+    "type": "template_list",
+    "full_width": true,
+    "hint": "添加并配置子代理。name=唯一标识 / desc=意图描述 / persona_id=选用人设 / provider_id=选用模型",
+    "default": [],
+    "templates": {
+      "agent": {
+        "name": "子代理",
+        "display_item": "name",
+        "items": {
+          "name": {
+            "description": "代理唯一标识",
+            "type": "string",
+            "hint": "喂给判定后端的选项名称，例如: coder, math_tutor, normal；重名时只保留第一个",
+            "default": ""
+          },
+          "desc": {
+            "description": "意图描述",
+            "type": "string",
+            "hint": "描述该代理负责的场景，用于给判定后端识别，越互斥越准",
+            "default": ""
+          },
+          "persona_id": {
+            "description": "绑定人设",
+            "type": "string",
+            "_special": "select_persona",
+            "hint": "选择 AstrBot 已有人设（留空则沿用当前会话人设；以临时分片注入，不污染系统提示词与前缀缓存）",
+            "default": ""
+          },
+          "provider_id": {
+            "description": "绑定模型",
+            "type": "string",
+            "_special": "select_provider",
+            "hint": "选择调用的 Provider 模型（留空则沿用当前会话模型）；调用失败会自动切到下面的兜底模型",
+            "default": ""
+          },
+          "fallback_provider_ids": {
+            "description": "兜底模型（调用失败后重试）",
+            "type": "list",
+            "_special": "select_providers",
+            "hint": "首选模型调用失败（429/超时/5xx）时按顺序重试这些 Provider；首选不存在/被删除时也会用它顶上；全部不可用则沿用当前会话模型",
+            "default": []
+          },
+          "system_prompt": {
+            "description": "追加指令",
+            "type": "string",
+            "hint": "该子代理的专属系统指令（作为句末临时分片注入，不修改原 system_prompt，也不会污染对话历史）",
+            "default": ""
+          },
+          "tools": {
+            "description": "可用工具白名单",
+            "type": "list",
+            "options": [
+              "*"
+            ],
+            "labels": [
+              "*（全部放行）"
+            ],
+            "hint": "插件启动后会自动读取所有已加载的单个函数工具与 MCP 工具（可搜索多选）；选 * = 全部放行，全部清空 = 不给任何工具（fail-closed），选具体工具 = 仅放行对应工具（底层仍兼容手填插件名）",
+            "default": [
+              "*"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
