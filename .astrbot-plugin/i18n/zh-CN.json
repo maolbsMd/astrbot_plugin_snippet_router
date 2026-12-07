@@ -1,0 +1,15 @@
+{
+  "metadata": {
+    "display_name": "模块化路由"
+  },
+  "views": {
+    "console": {
+      "title": "配置面板"
+    }
+  },
+  "pages": {
+    "console": {
+      "title": "配置面板"
+    }
+  }
+}

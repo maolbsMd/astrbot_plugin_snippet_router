@@ -71,6 +71,13 @@ from .failover import (
 )
 from .media import collect_media
 from .models import AgentConfig, MediaBlock, RouteDecision, RouterConfig
+from .profiles import (
+    PROFILE_EXPORT_FORMAT,
+    SECRET_CONFIG_KEYS,
+    ProfileStore,
+    config_fingerprint,
+    normalize_config_dict,
+)
 from .snippet_injector import (
     apply_route_persona_and_snippet,
     build_temp_snippet_text,
@@ -88,6 +95,7 @@ from .tool_filter import (
     sync_tools_schema_options,
 )
 from .wake_guard import addressed_to_bot, has_routable_media, should_route
+from .web_panel import PanelController, WEB_API_PREFIX
 
 __all__ = [
     "AgentConfig",
@@ -138,13 +146,18 @@ __all__ = [
     "MIN_MEDIA_MAX_MB",
     "MIN_RECENT_ROUTE_WINDOW",
     "MediaBlock",
+    "PROFILE_EXPORT_FORMAT",
+    "PanelController",
+    "ProfileStore",
     "ProviderCacheSnapshot",
     "RouteDecision",
     "RouteTraceEntry",
     "RouterConfig",
+    "SECRET_CONFIG_KEYS",
     "SessionCacheTracker",
     "VALID_BACKENDS",
     "VALID_TOOL_FILTER_MODES",
+    "WEB_API_PREFIX",
     "addressed_to_bot",
     "apply_route_persona_and_snippet",
     "attempt_failover",
@@ -152,6 +165,7 @@ __all__ = [
     "build_temp_snippet_text",
     "collect_media",
     "collect_registered_tool_options",
+    "config_fingerprint",
     "filter_toolset",
     "force_https",
     "format_cache_badge",
@@ -160,6 +174,7 @@ __all__ = [
     "inject_temp_snippet",
     "is_tool_allowed",
     "normalize_confidence",
+    "normalize_config_dict",
     "parse_allowlist",
     "parse_config",
     "provider_chain",

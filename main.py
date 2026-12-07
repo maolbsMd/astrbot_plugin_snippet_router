@@ -29,13 +29,39 @@ class SnippetRouterPlugin(Star):
         )
         self._warn_state: dict[str, bool] = {}
         self._last_tool_count = -1
+        self._panel = _rc.PanelController(self, logger=self.logger)
+        self._panel.register_routes()
         self._refresh_tool_options()
 
     async def initialize(self) -> None:
+        self._panel.register_routes()
         self._refresh_tool_options(force=True)
 
     async def terminate(self) -> None:
+        self._panel.unregister_routes()
         await self._router.close()
+
+    async def apply_live_config(self, new_config: dict[str, Any]) -> None:
+        if hasattr(self.config, "update"):
+            self.config.update(new_config)
+        save_async = getattr(self.config, "save_config_async", None)
+        if callable(save_async):
+            await save_async()
+        elif callable(getattr(self.config, "save_config", None)):
+            self.config.save_config()
+        self._cfg = _rc.parse_config(self.config, warn_fn=self.logger.warning)
+        old_router, self._router = self._router, _rc.DecisionRouter(self._cfg, logger=self.logger)
+        await old_router.close()
+        self._cache_tracker = _rc.SessionCacheTracker(recent_window=self._cfg.recent_route_window)
+        self._refresh_tool_options(force=True)
+
+    def get_runtime_status(self) -> dict[str, Any]:
+        return {
+            "backend": self._cfg.decision_backend,
+            "agent_count": len(self._cfg.agents),
+            "breaker_open": self._router.breaker.is_open(),
+            "cache_sessions": self._cache_tracker.session_count,
+        }
 
     def _live_tool_count(self) -> int:
         try:

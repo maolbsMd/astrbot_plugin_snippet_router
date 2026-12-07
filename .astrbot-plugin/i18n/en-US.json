@@ -1,0 +1,15 @@
+{
+  "metadata": {
+    "display_name": "Snippet Router"
+  },
+  "views": {
+    "console": {
+      "title": "Config Panel"
+    }
+  },
+  "pages": {
+    "console": {
+      "title": "Config Panel"
+    }
+  }
+}

@@ -171,5 +171,9 @@ class SessionCacheTracker:
         }
         return "缓存与路由状态（代码实时计算）:\n" + json.dumps(payload, ensure_ascii=False)
 
+    @property
+    def session_count(self) -> int:
+        return len(self._sessions)
+
     def __len__(self) -> int:
         return len(self._sessions)

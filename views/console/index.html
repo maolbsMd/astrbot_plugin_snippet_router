@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>模块化路由 · 配置面板</title>
+  <script src="/api/plugin/page/bridge-sdk.js"></script>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sticky Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 3h5v5" />
+            <path d="M4 20 21 3" />
+            <path d="M21 16v5h-5" />
+            <path d="M15 15l6 6" />
+            <path d="M4 4l5 5" />
+          </svg>
+        </div>
+        <div class="brand-info">
+          <div class="brand-title-row">
+            <h1 class="brand-title">模块化路由</h1>
+            <span id="activeProfileBadge" class="chip chip-muted">未绑定方案</span>
+            <span id="dirtyBadge" class="chip chip-warn hidden">
+              <span class="dot"></span>未保存修改
+            </span>
+          </div>
+          <p id="runtimeSubtitle" class="brand-subtitle">正在同步实时状态...</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnRefresh" class="btn btn-ghost" type="button" title="刷新配置与列表">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 0 1 15.5-6.36L21 8" />
+            <path d="M21 3v5h-5" />
+            <path d="M21 12a9 9 0 0 1-15.5 6.36L3 16" />
+            <path d="M3 21v-5h5" />
+          </svg>
+          <span>刷新</span>
+        </button>
+        <button id="btnSaveAsProfile" class="btn btn-secondary" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" />
+            <polyline points="17 21 17 13 7 13 7 21" />
+            <polyline points="7 3 7 8 15 8" />
+          </svg>
+          <span>存为方案</span>
+        </button>
+        <button id="btnSaveApply" class="btn btn-primary" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <span>保存并生效</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Layout -->
+    <main class="workspace">
+      <!-- Left Profile Rail -->
+      <aside class="profile-rail" aria-label="配置方案">
+        <div class="rail-header">
+          <div>
+            <h2 class="section-title">配置方案</h2>
+            <p class="section-hint">一键保存与切换不同场景路由</p>
+          </div>
+          <div class="rail-actions">
+            <button id="btnImportProfile" class="btn btn-ghost btn-sm" type="button" title="导入 JSON 方案">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>导入</span>
+            </button>
+            <button id="btnNewProfile" class="btn btn-secondary btn-sm" type="button" title="将当前配置存为方案">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>新建</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="profileList" class="profile-list"></div>
+
+        <div class="rail-footer">
+          <button id="btnExportLive" class="btn btn-ghost btn-sm full-width" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>导出当前实时配置 JSON</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right Configuration Surface -->
+      <section class="editor-area">
+        <div class="tabs-bar">
+          <nav class="segmented-tabs" role="tablist" aria-label="配置分区">
+            <button class="seg-tab active" data-tab="agents" role="tab" aria-selected="true" type="button">
+              <span>路由代理</span>
+              <span id="tabAgentsCount" class="tab-count">0</span>
+            </button>
+            <button class="seg-tab" data-tab="backend" role="tab" aria-selected="false" type="button">
+              <span>判定与守卫</span>
+            </button>
+            <button class="seg-tab" data-tab="cache" role="tab" aria-selected="false" type="button">
+              <span>缓存与策略</span>
+            </button>
+          </nav>
+
+          <label id="syncProfileLabel" class="inline-check hidden" title="保存实时配置时同时更新当前激活的配置方案">
+            <input id="chkSyncActiveProfile" type="checkbox" checked />
+            <span>同步更新当前方案</span>
+          </label>
+        </div>
+
+        <!-- Tab 1: Agents -->
+        <div id="panel-agents" class="tab-panel active" role="tabpanel">
+          <div class="panel-toolbar">
+            <div class="search-box">
+              <svg class="icon search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input id="agentSearchInput" type="search" placeholder="搜索路由标识、描述、模型或人设..." autocomplete="off" />
+            </div>
+            <button id="btnAddAgent" class="btn btn-primary" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>新增路由</span>
+            </button>
+          </div>
+
+          <div id="agentList" class="agent-grid"></div>
+        </div>
+
+        <!-- Tab 2: Decision Backend & Guards -->
+        <div id="panel-backend" class="tab-panel" role="tabpanel">
+          <div class="card-stack">
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">意图判定后端</h3>
+                  <p class="card-desc">选择路由器使用的意图分类模型与连接凭证</p>
+                </div>
+                <div class="segmented-switch" role="group" aria-label="判定后端">
+                  <button class="seg-opt" data-backend="gemini" type="button">Gemini Decision 1</button>
+                  <button class="seg-opt" data-backend="jev" type="button">TypeSafe Jev</button>
+                </div>
+              </div>
+
+              <!-- Gemini fields -->
+              <div id="geminiFields" class="form-grid">
+                <div class="field field-full">
+                  <label class="field-label" for="inpGeminiKey">Google AI Studio API Key</label>
+                  <div class="secret-input">
+                    <input id="inpGeminiKey" type="password" placeholder="AIza..." autocomplete="off" />
+                    <button class="btn-icon toggle-secret" data-target="inpGeminiKey" type="button" title="显示或隐藏密钥">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="inpGeminiModel">Gemini 判定模型</label>
+                  <input id="inpGeminiModel" type="text" placeholder="gemini-decision-1" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="inpGeminiUrl">Gemini Decisions 地址</label>
+                  <input id="inpGeminiUrl" type="text" placeholder="https://generativelanguage.googleapis.com/v1beta" />
+                </div>
+                <div class="field">
+                  <label class="switch-row">
+                    <div>
+                      <div class="field-label">多模态判定（图片/语音）</div>
+                      <div class="field-hint">将当前消息及引用里的图片与语音送入判定</div>
+                    </div>
+                    <input id="chkGeminiMultimodal" class="ios-switch" type="checkbox" />
+                  </label>
+                </div>
+                <div class="field">
+                  <div class="slider-header">
+                    <label class="field-label" for="rngMediaMaxMb">单个媒体上限</label>
+                    <span id="valMediaMaxMb" class="slider-value">10.0 MB</span>
+                  </div>
+                  <input id="rngMediaMaxMb" type="range" min="1" max="20" step="1" />
+                </div>
+              </div>
+
+              <!-- Jev fields -->
+              <div id="jevFields" class="form-grid hidden">
+                <div class="field field-full">
+                  <label class="field-label" for="inpTypesafeKey">TypeSafe (Jev) API Key</label>
+                  <div class="secret-input">
+                    <input id="inpTypesafeKey" type="password" placeholder="sk-..." autocomplete="off" />
+                    <button class="btn-icon toggle-secret" data-target="inpTypesafeKey" type="button" title="显示或隐藏密钥">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="inpJevModel">Jev 判定模型</label>
+                  <input id="inpJevModel" type="text" placeholder="jev-latest" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="inpJevUrl">Jev API 地址</label>
+                  <input id="inpJevUrl" type="text" placeholder="https://api.typesafe.ai/v1/systemone" />
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">阈值与并发控制</h3>
+                  <p class="card-desc">调整置信度门槛、单次判定超时和历史轮数</p>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <div class="slider-header">
+                    <label class="field-label" for="rngMinConfidence">最低置信度 (min_confidence)</label>
+                    <span id="valMinConfidence" class="slider-value">0.55</span>
+                  </div>
+                  <input id="rngMinConfidence" type="range" min="0" max="1" step="0.05" />
+                  <p class="field-hint">低于该阈值时跳过切换，沿用当前会话默认流程</p>
+                </div>
+                <div class="field">
+                  <div class="slider-header">
+                    <label class="field-label" for="rngTimeout">判定超时 (jev_timeout)</label>
+                    <span id="valTimeout" class="slider-value">3.0 s</span>
+                  </div>
+                  <input id="rngTimeout" type="range" min="0.5" max="10" step="0.5" />
+                  <p class="field-hint">单次判定请求等待上限，连续 3 次失败触发 60s 熔断</p>
+                </div>
+                <div class="field">
+                  <div class="slider-header">
+                    <label class="field-label" for="rngMaxConcurrency">最大并发数</label>
+                    <span id="valMaxConcurrency" class="slider-value">4</span>
+                  </div>
+                  <input id="rngMaxConcurrency" type="range" min="1" max="32" step="1" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="inpHistoryRounds">近期对话轮数 (history_rounds)</label>
+                  <input id="inpHistoryRounds" type="number" min="-1" max="50" step="1" />
+                  <p class="field-hint">-1 表示不限（最多取 50 轮），仅在开启对话原文传输时生效</p>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">唤醒与隐私守卫</h3>
+                  <p class="card-desc">控制群聊过滤、指令跳过及上下文发送边界</p>
+                </div>
+              </div>
+              <div class="switch-list">
+                <label class="switch-row">
+                  <div>
+                    <div class="field-label">跳过指令消息 (skip_commands)</div>
+                    <div class="field-hint">以 / 开头的命令不送判定，节省调用并避免阻塞指令</div>
+                  </div>
+                  <input id="chkSkipCommands" class="ios-switch" type="checkbox" />
+                </label>
+                <label class="switch-row">
+                  <div>
+                    <div class="field-label">群聊仅判定唤醒消息 (only_wake_in_group)</div>
+                    <div class="field-hint">私聊全量判定；群聊仅对 @bot、引用 bot 或唤醒前缀消息做判定</div>
+                  </div>
+                  <input id="chkOnlyWakeInGroup" class="ios-switch" type="checkbox" />
+                </label>
+                <label class="switch-row">
+                  <div>
+                    <div class="field-label">喂给判定后端近期对话原文 (share_context_with_jev)</div>
+                    <div class="field-hint">开启后会附带近期上下文帮助续聊判定；关闭时仅发送当前消息</div>
+                  </div>
+                  <input id="chkShareContext" class="ios-switch" type="checkbox" />
+                </label>
+                <label class="switch-row">
+                  <div>
+                    <div class="field-label">允许明文 http 接口 (allow_insecure_http)</div>
+                    <div class="field-hint">仅在对接内网/可信本地反代且需要 http 明文传输时开启</div>
+                  </div>
+                  <input id="chkAllowHttp" class="ios-switch" type="checkbox" />
+                </label>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Tab 3: Cache & Custom Policies -->
+        <div id="panel-cache" class="tab-panel" role="tabpanel">
+          <div class="card-stack">
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">缓存寿命感知 (KV Cache)</h3>
+                  <p class="card-desc">配置默认及按 Provider 覆写的 Prompt Cache 预估寿命</p>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label class="field-label" for="inpDefaultCacheTtl">默认缓存寿命（秒）</label>
+                  <input id="inpDefaultCacheTtl" type="number" min="0" max="86400" step="60" />
+                  <div class="preset-chips">
+                    <button class="chip-btn" data-ttl-preset="0" type="button">0s 禁用</button>
+                    <button class="chip-btn" data-ttl-preset="300" type="button">300s (Gemini/OpenAI)</button>
+                    <button class="chip-btn" data-ttl-preset="14400" type="button">14400s (DeepSeek)</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <div class="slider-header">
+                    <label class="field-label" for="rngRecentWindow">近期路由轨迹窗口 (recent_route_window)</label>
+                    <span id="valRecentWindow" class="slider-value">4 轮</span>
+                  </div>
+                  <input id="rngRecentWindow" type="range" min="0" max="20" step="1" />
+                  <p class="field-hint">向判定后端回传最近几轮命中轨迹，用于结合 cache_alive 保护连续对话</p>
+                </div>
+              </div>
+
+              <div class="subblock">
+                <div class="subblock-header">
+                  <div>
+                    <h4 class="subblock-title">服务商缓存寿命覆写</h4>
+                    <p class="field-hint">为特定 Provider 单独设置 TTL（秒）</p>
+                  </div>
+                  <button id="btnAddTtlRow" class="btn btn-secondary btn-sm" type="button">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="12" y1="5" x2="12" y2="19" />
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                    <span>添加覆写</span>
+                  </button>
+                </div>
+                <div id="ttlOverrideList" class="kv-list"></div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">自定义路由策略 (custom_policies)</h3>
+                  <p class="card-desc">注入判定后端的优先级、粘性与切换准则，按顺序生效</p>
+                </div>
+                <button id="btnAddPolicyRow" class="btn btn-secondary btn-sm" type="button">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  <span>添加策略</span>
+                </button>
+              </div>
+              <div id="policyList" class="policy-list"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Slide-Over Agent Route Editor Drawer -->
+  <div id="drawerBackdrop" class="backdrop hidden"></div>
+  <aside id="agentDrawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drawer-header">
+      <div>
+        <h3 id="drawerTitle" class="drawer-title">编辑路由代理</h3>
+        <p class="drawer-subtitle">配置路由标识、意图描述、绑定模型、人设分片与工具过滤</p>
+      </div>
+      <button id="btnCloseDrawer" class="btn-icon" type="button" aria-label="关闭抽屉">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label" for="drvName">代理唯一标识 (name) <span class="req">*</span></label>
+          <input id="drvName" type="text" placeholder="例如: normal, study_code, web_info" />
+          <p class="field-hint">推荐使用英文/数字/下划线/连字符，全局唯一</p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="drvProvider">绑定模型 (provider_id)</label>
+          <select id="drvProvider"></select>
+          <p class="field-hint">留空则沿用当前会话默认模型</p>
+        </div>
+        <div class="field field-full">
+          <label class="field-label" for="drvDesc">意图描述 (desc)</label>
+          <textarea id="drvDesc" rows="3" placeholder="向判定后端说明什么消息归属这一路路由，描述越互斥越精准..."></textarea>
+        </div>
+
+        <div class="field field-full">
+          <label class="field-label">兜底模型 (fallback_provider_ids)</label>
+          <div id="drvFallbacks" class="chip-picker"></div>
+          <p class="field-hint">主模型调用失败（429/超时/5xx）时按列表状态依次容灾重试</p>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="drvPersona">路由人设 (persona_id)</label>
+          <select id="drvPersona"></select>
+          <p id="drvPersonaPreview" class="field-hint"></p>
+        </div>
+        <div class="field">
+          <label class="switch-row compact">
+            <div>
+              <div class="field-label">替换全局人设</div>
+              <div class="field-hint">默认关闭：作为句末临时分片追加，保护前缀缓存</div>
+            </div>
+            <input id="drvReplacePersona" class="ios-switch" type="checkbox" />
+          </label>
+          <p id="drvReplaceWarn" class="inline-warn hidden">
+            开启后若与其他路由共用同一模型，来回切换会令前缀缓存失效；建议仅用于绑定了独立模型的路由。
+          </p>
+        </div>
+
+        <div class="field field-full">
+          <label class="field-label" for="drvSystemPrompt">追加指令 (system_prompt)</label>
+          <textarea id="drvSystemPrompt" rows="4" placeholder="可选：仅在本轮临时追加到用户消息末尾的分片指令，不修改原 system_prompt，不污染历史..."></textarea>
+        </div>
+
+        <div class="field field-full">
+          <div class="tool-header">
+            <div>
+              <label class="field-label">工具访问控制</label>
+              <p id="drvToolHint" class="field-hint"></p>
+            </div>
+            <div class="segmented-switch" role="group" aria-label="工具过滤模式">
+              <button class="seg-opt" data-tool-mode="whitelist" type="button">白名单</button>
+              <button class="seg-opt" data-tool-mode="blacklist" type="button">黑名单</button>
+            </div>
+          </div>
+          <div class="search-box compact">
+            <svg class="icon search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input id="drvToolSearch" type="search" placeholder="筛选工具名称或所属插件..." autocomplete="off" />
+          </div>
+          <div id="drvToolsPicker" class="tool-picker"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <button id="btnDrawerCancel" class="btn btn-ghost" type="button">取消</button>
+      <button id="btnDrawerSave" class="btn btn-primary" type="button">应用到此路由</button>
+    </div>
+  </aside>
+
+  <!-- Generic In-DOM Modal (Save / Rename / Import / Export / Confirm) -->
+  <div id="modalBackdrop" class="backdrop hidden"></div>
+  <div id="modalDialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-header">
+      <h3 id="modalTitle" class="modal-title">对话框</h3>
+      <button id="btnCloseModal" class="btn-icon" type="button" aria-label="关闭弹窗">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div id="modalBody" class="modal-body"></div>
+    <div id="modalFooter" class="modal-footer"></div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
