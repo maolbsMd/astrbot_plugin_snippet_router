@@ -100,7 +100,7 @@ class TestMetadataAndSchema(unittest.TestCase):
         self.assertIsNotNone(md)
         assert md is not None
         self.assertEqual(md.name, "astrbot_plugin_snippet_router")
-        self.assertEqual(md.version, "1.0.0")
+        self.assertEqual(md.version, "1.1.0")
         self.assertEqual(md.astrbot_version, ">=4.24.0")
         self.assertEqual(
             md.repo, "https://github.com/maolbsMd/astrbot_plugin_snippet_router"

@@ -387,7 +387,7 @@ class TestPanelControllerAndPluginWiring(unittest.IsolatedAsyncioTestCase):
             name="astrbot_plugin_snippet_router",
             author="maolbsMd",
             desc="test",
-            version="1.0.0",
+            version="1.1.0",
             root_dir_name=REPO_ROOT.name,
             reserved=False,
         )
